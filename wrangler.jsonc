@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "rentsphere-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+      "database_id": "ba12ac6f-de33-419d-9a73-2f1bc1d90ffc"
     }
   ]
 }
