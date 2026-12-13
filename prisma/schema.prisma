@@ -1,0 +1,296 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  phone          String?
+  passwordHash   String
+  role           String   @default("USER") // USER | ADMIN
+  avatarUrl      String?
+  bio            String?
+  city           String?  @default("San Francisco")
+  isVerified     Boolean  @default(false)
+  emailVerified  Boolean  @default(true)
+  phoneVerified  Boolean  @default(false)
+  isSuspended    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  addresses      Address[]
+  products       Product[]      @relation("OwnerProducts")
+  bookingsAsRenter Booking[]    @relation("RenterBookings")
+  bookingsAsOwner  Booking[]    @relation("OwnerBookings")
+  payments       Payment[]
+  withdrawals    Withdrawal[]
+  reviewsGiven   Review[]       @relation("ReviewsGiven")
+  reviewsReceived Review[]      @relation("ReviewsReceived")
+  messagesSent   Message[]      @relation("MessagesSent")
+  messagesRecv   Message[]      @relation("MessagesReceived")
+  notifications  Notification[]
+  wishlists      Wishlist[]
+  reports        Report[]
+}
+
+model Address {
+  id         String  @id @default(cuid())
+  userId     String
+  label      String
+  street     String
+  city       String
+  state      String
+  postalCode String
+  country    String  @default("USA")
+  isDefault  Boolean @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Category {
+  id            String    @id @default(cuid())
+  name          String    @unique
+  slug          String    @unique
+  description   String
+  imageUrl      String
+  iconName      String
+  subcategories String    // JSON array of subcategory names
+  displayOrder  Int       @default(0)
+  products      Product[]
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  ownerId          String
+  categoryId       String
+  subcategory      String
+  title            String
+  slug             String   @unique
+  description      String
+  hourlyPrice      Float?
+  dailyPrice       Float
+  weeklyPrice      Float?
+  monthlyPrice     Float?
+  securityDeposit  Float    @default(0)
+  city             String
+  state            String
+  address          String
+  latitude         Float
+  longitude        Float
+  deliveryOptions  String   @default("BOTH") // PICKUP | DELIVERY | BOTH
+  rentalConditions String?
+  status           String   @default("PENDING") // PENDING | APPROVED | REJECTED | PAUSED
+  isFeatured       Boolean  @default(false)
+  ratingAvg        Float    @default(0)
+  ratingCount      Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  owner        User           @relation("OwnerProducts", fields: [ownerId], references: [id], onDelete: Cascade)
+  category     Category       @relation(fields: [categoryId], references: [id])
+  images       ProductImage[]
+  blockedDates BlockedDate[]
+  bookings     Booking[]
+  reviews      Review[]
+  wishlists    Wishlist[]
+  messages     Message[]
+  reports      Report[]
+}
+
+model ProductImage {
+  id        String @id @default(cuid())
+  productId String
+  url       String
+  alt       String?
+  sortOrder Int    @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model BlockedDate {
+  id        String   @id @default(cuid())
+  productId String
+  startDate DateTime
+  endDate   DateTime
+  reason    String?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id                 String   @id @default(cuid())
+  productId          String
+  renterId           String
+  ownerId            String
+  startDate          DateTime
+  endDate            DateTime
+  durationDays       Int
+  unitRate           Float
+  subtotal           Float
+  securityDeposit    Float
+  discountAmount     Float    @default(0)
+  platformFee        Float
+  ownerPayout        Float
+  totalAmount        Float
+  couponCode         String?
+  deliveryMethod     String   @default("PICKUP") // PICKUP | DELIVERY
+  deliveryAddress    String?
+  status             String   @default("PENDING") // PENDING | CONFIRMED | ACTIVE | COMPLETED | CANCELLED | REJECTED
+  pickupStatus       String   @default("NOT_STARTED") // NOT_STARTED | READY | PICKED_UP
+  returnStatus       String   @default("NOT_RETURNED") // NOT_RETURNED | RETURNED | INSPECTED
+  cancellationReason String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  renter   User      @relation("RenterBookings", fields: [renterId], references: [id])
+  owner    User      @relation("OwnerBookings", fields: [ownerId], references: [id])
+  payment  Payment?
+  refunds  Refund[]
+  reviews  Review[]
+  messages Message[]
+  reports  Report[]
+}
+
+model Payment {
+  id                 String    @id @default(cuid())
+  bookingId          String    @unique
+  userId             String
+  amount             Float
+  securityDeposit    Float
+  platformCommission Float
+  ownerEarnings      Float
+  method             String    // UPI | CARD | NET_BANKING | WALLET
+  gateway            String    // STRIPE | RAZORPAY
+  transactionRef     String    @unique
+  status             String    @default("PAID") // PENDING | PAID | REFUNDED | PARTIAL_REFUND
+  receiptNumber      String    @unique
+  paidAt             DateTime  @default(now())
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id])
+  refunds Refund[]
+}
+
+model Refund {
+  id          String    @id @default(cuid())
+  paymentId   String
+  bookingId   String
+  amount      Float
+  reason      String
+  status      String    @default("PROCESSED") // REQUESTED | APPROVED | PROCESSED | REJECTED
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Withdrawal {
+  id             String   @id @default(cuid())
+  ownerId        String
+  amount         Float
+  method         String
+  accountSummary String
+  status         String   @default("PENDING") // PENDING | PROCESSED | REJECTED
+  createdAt      DateTime @default(now())
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id                String   @id @default(cuid())
+  bookingId         String
+  productId         String
+  authorId          String
+  targetUserId      String
+  rating            Int
+  comment           String
+  reviewType        String   @default("RENTER_TO_PRODUCT") // RENTER_TO_PRODUCT | OWNER_TO_RENTER
+  isVerifiedBooking Boolean  @default(true)
+  createdAt         DateTime @default(now())
+
+  booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  author     User    @relation("ReviewsGiven", fields: [authorId], references: [id])
+  targetUser User    @relation("ReviewsReceived", fields: [targetUserId], references: [id])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  bookingId  String?
+  productId  String?
+  content    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  sender   User     @relation("MessagesSent", fields: [senderId], references: [id])
+  receiver User     @relation("MessagesReceived", fields: [receiverId], references: [id])
+  booking  Booking? @relation(fields: [bookingId], references: [id])
+  product  Product? @relation(fields: [productId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  type      String   @default("INFO") // BOOKING | PAYMENT | SYSTEM | MESSAGE
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Wishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Float
+  maxDiscount     Float
+  minSubtotal     Float     @default(0)
+  isActive        Boolean   @default(true)
+  expiresAt       DateTime?
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  productId  String?
+  bookingId  String?
+  reason     String
+  details    String
+  status     String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt  DateTime @default(now())
+
+  reporter User     @relation(fields: [reporterId], references: [id])
+  product  Product? @relation(fields: [productId], references: [id])
+  booking  Booking? @relation(fields: [bookingId], references: [id])
+}
+
+model PlatformSetting {
+  id             String   @id @default("default")
+  commissionRate Float    @default(0.10) // 10%
+  supportEmail   String   @default("support@rentsphere.io")
+  updatedAt      DateTime @updatedAt
+}

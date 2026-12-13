@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+
+# environment variables
+.env
+.env*.local
+
+# typescript
+tsconfig.tsbuildinfo
+
+# local database
+prisma/dev.db
+prisma/dev.db-journal
